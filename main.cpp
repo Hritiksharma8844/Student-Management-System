@@ -1,20 +1,20 @@
 
-#include <iostream>
-#include <vector>
+#include <algorithm>
+#include <cmath>
 #include <fstream>
+#include <iomanip>
+#include <iostream>
 #include <sstream>
 #include <string>
-#include <limits>
-#include <algorithm>
-#include <iomanip>
+#include <vector>
 
 using namespace std;
 
 struct Student {
-    int id;
+    int id{};
     string name;
     string course;
-    float marks;
+    float marks{};
 };
 
 class StudentManagementSystem {
@@ -23,65 +23,54 @@ private:
     const string filename = "students.txt";
 
     // Read a valid integer
-    int readInt(const string& message) {
-        int value;
+    int readInt(const string& prompt) const {
         string line;
 
         while (true) {
-            cout << message;
-            getline(cin, line);
+            cout << prompt;
+            if (!getline(cin, line)) return 0;
 
-            stringstream ss(line);
+            stringstream input(line);
+            int value;
+            char extra;
 
-            if (ss >> value && !(ss >> ws).eof()) {
-                cout << "Invalid input. Enter a whole number.\n";
-                continue;
-            }
+            if ((input >> value) && !(input >> extra))
+                return value;
 
-            if (ss.fail()) {
-                cout << "Invalid input. Try again.\n";
-                continue;
-            }
-
-            return value;
+            cout << "Invalid input. Enter a whole number.\n";
         }
     }
 
-    // Read valid marks between 0 and 100
-    float readMarks() {
-        float marks;
+    // Read marks between 0 and 100
+    float readMarks() const {
         string line;
 
         while (true) {
-            cout << "Enter Marks (0-100): ";
-            getline(cin, line);
+            cout << "Enter marks (0-100): ";
+            if (!getline(cin, line)) return 0.0f;
 
-            stringstream ss(line);
+            stringstream input(line);
+            float value;
+            char extra;
 
-            if (!(ss >> marks) || !(ss >> ws).eof()) {
-                cout << "Please enter a valid number.\n";
-                continue;
+            if ((input >> value) && !(input >> extra) &&
+                isfinite(value) && value >= 0.0f && value <= 100.0f) {
+                return value;
             }
 
-            if (marks < 0 || marks > 100) {
-                cout << "Marks must be between 0 and 100.\n";
-                continue;
-            }
-
-            return marks;
+            cout << "Invalid marks. Enter a number from 0 to 100.\n";
         }
     }
 
-    // Read non-empty text without the file delimiter
-    string readText(const string& message) {
+    // Read non-empty text
+    string readText(const string& prompt) const {
         string value;
 
         while (true) {
-            cout << message;
-            getline(cin, value);
+            cout << prompt;
+            if (!getline(cin, value)) return "";
 
-            if (value.empty() ||
-                value.find_first_not_of(" \t") == string::npos) {
+            if (value.find_first_not_of(" \t") == string::npos) {
                 cout << "This field cannot be empty.\n";
             }
             else if (value.find('|') != string::npos) {
@@ -93,113 +82,112 @@ private:
         }
     }
 
-    int findStudentIndex(int id) {
-        for (int i = 0; i < static_cast<int>(students.size()); i++) {
-            if (students[i].id == id) {
-                return i;
-            }
+    // Find student by ID
+    int findStudentIndex(int id) const {
+        for (size_t i = 0; i < students.size(); ++i) {
+            if (students[i].id == id)
+                return static_cast<int>(i);
         }
+
         return -1;
+    }
+
+    // Save records to file
+    bool saveData() const {
+        ofstream file(filename);
+
+        if (!file)
+            return false;
+
+        for (const Student& student : students) {
+            file << student.id << '|'
+                 << student.name << '|'
+                 << student.course << '|'
+                 << student.marks << '\n';
+        }
+
+        return file.good();
     }
 
     // Load records from file
     void loadData() {
         ifstream file(filename);
 
-        if (!file.is_open()) {
+        if (!file)
             return;
+
+        string record;
+
+        while (getline(file, record)) {
+            stringstream row(record);
+
+            string idText, name, course, marksText;
+
+            if (!getline(row, idText, '|') ||
+                !getline(row, name, '|') ||
+                !getline(row, course, '|') ||
+                !getline(row, marksText)) {
+                continue;
+            }
+
+            stringstream idInput(idText);
+            stringstream marksInput(marksText);
+
+            int id;
+            float marks;
+            char extra;
+
+            if (!(idInput >> id) || (idInput >> extra) ||
+                !(marksInput >> marks) || (marksInput >> extra)) {
+                continue;
+            }
+
+            if (id <= 0 || name.empty() || course.empty() ||
+                !isfinite(marks) || marks < 0 || marks > 100 ||
+                findStudentIndex(id) != -1) {
+                continue;
+            }
+
+            students.push_back({id, name, course, marks});
         }
-
-        string line;
-
-        while (getline(file, line)) {
-            stringstream ss(line);
-            Student s;
-            string marksText;
-
-            if (!getline(ss, line, '|')) {
-                continue;
-            }
-
-            stringstream idStream(line);
-
-            if (!(idStream >> s.id) || !(idStream >> ws).eof()) {
-                continue;
-            }
-
-            if (!getline(ss, s.name, '|') ||
-                !getline(ss, s.course, '|') ||
-                !getline(ss, marksText)) {
-                continue;
-            }
-
-            stringstream marksStream(marksText);
-
-            if (!(marksStream >> s.marks) ||
-                !(marksStream >> ws).eof()) {
-                continue;
-            }
-
-            if (s.id <= 0 || s.name.empty() || s.course.empty() ||
-                s.marks < 0 || s.marks > 100 ||
-                findStudentIndex(s.id) != -1) {
-                continue;
-            }
-
-            students.push_back(s);
-        }
-
-        file.close();
     }
 
-    // Save records to file
-    void saveData() {
-        ofstream file(filename);
-
-        if (!file.is_open()) {
-            cout << "Error: Could not save student records.\n";
-            return;
-        }
-
-        for (const Student& s : students) {
-            file << s.id << "|"
-                 << s.name << "|"
-                 << s.course << "|"
-                 << s.marks << "\n";
-        }
-
-        file.close();
-    }
-
+    // Add student
     void addStudent() {
-        Student s;
-
         cout << "\n--- Add Student ---\n";
 
-        while (true) {
-            s.id = readInt("Enter Student ID: ");
+        Student student;
 
-            if (s.id <= 0) {
+        while (true) {
+            student.id = readInt("Enter student ID: ");
+
+            if (student.id <= 0) {
                 cout << "ID must be positive.\n";
             }
-            else if (findStudentIndex(s.id) != -1) {
-                cout << "This ID already exists. Try another.\n";
+            else if (findStudentIndex(student.id) != -1) {
+                cout << "This ID already exists.\n";
             }
             else {
                 break;
             }
         }
 
-        s.name = readText("Enter Student Name: ");
-        s.course = readText("Enter Course: ");
-        s.marks = readMarks();
+        student.name = readText("Enter student name: ");
+        student.course = readText("Enter course: ");
+        student.marks = readMarks();
 
-        students.push_back(s);
-        saveData();
+        students.push_back(student);
 
-        cout << "Student added successfully!\n";
+        if (saveData()) {
+            cout << "Student added and saved successfully.\n";
+        }
+        else {
+            students.pop_back();
+            cout << "Error: Could not save the record.\n";
+        }
     }
 
+    // Display all students
     void displayStudents() const {
         cout << "\n--- All Student Records ---\n";
 
@@ -212,65 +200,75 @@ private:
              << setw(10) << "ID"
              << setw(25) << "Name"
              << setw(20) << "Course"
-             << setw(10) << "Marks" << "\n";
+             << right << setw(10) << "Marks" << '\n';
 
-        cout << string(65, '-') << "\n";
+        cout << string(65, '-') << '\n';
 
-        for (const Student& s : students) {
+        for (const Student& student : students) {
             cout << left
-                 << setw(10) << s.id
-                 << setw(25) << s.name
-                 << setw(20) << s.course
-                 << fixed << setprecision(2)
-                 << setw(10) << s.marks << "\n";
+                 << setw(10) << student.id
+                 << setw(25) << student.name.substr(0, 24)
+                 << setw(20) << student.course.substr(0, 19)
+                 << right << fixed << setprecision(2)
+                 << setw(10) << student.marks << '\n';
         }
     }
 
+    // Search student
     void searchStudent() const {
         cout << "\n--- Search Student ---\n";
 
-        int id = readInt("Enter Student ID: ");
+        int id = readInt("Enter student ID: ");
+        int index = findStudentIndex(id);
 
-        for (const Student& s : students) {
-            if (s.id == id) {
-                cout << "\nStudent Found!\n";
-                cout << "ID: " << s.id << "\n";
-                cout << "Name: " << s.name << "\n";
-                cout << "Course: " << s.course << "\n";
-                cout << "Marks: " << s.marks << "\n";
-                return;
-            }
+        if (index == -1) {
+            cout << "Student not found.\n";
+            return;
         }
 
-        cout << "Student not found.\n";
+        const Student& student = students[index];
+
+        cout << "\nStudent Found!\n";
+        cout << "ID: " << student.id << '\n';
+        cout << "Name: " << student.name << '\n';
+        cout << "Course: " << student.course << '\n';
+        cout << "Marks: " << student.marks << '\n';
     }
 
+    // Update student
     void updateStudent() {
         cout << "\n--- Update Student ---\n";
 
-        int id = readInt("Enter Student ID to update: ");
+        int id = readInt("Enter student ID to update: ");
         int index = findStudentIndex(id);
 
         if (index == -1) {
             cout << "Student not found.\n";
             return;
         }
+
+        Student oldStudent = students[index];
 
         cout << "Enter new details:\n";
 
-        students[index].name = readText("Enter New Name: ");
-        students[index].course = readText("Enter New Course: ");
+        students[index].name = readText("New name: ");
+        students[index].course = readText("New course: ");
         students[index].marks = readMarks();
 
-        saveData();
-
-        cout << "Student updated successfully!\n";
+        if (saveData()) {
+            cout << "Student updated successfully.\n";
+        }
+        else {
+            students[index] = oldStudent;
+            cout << "Saving failed. Original record restored.\n";
+        }
     }
 
+    // Delete student
     void deleteStudent() {
         cout << "\n--- Delete Student ---\n";
 
-        int id = readInt("Enter Student ID to delete: ");
+        int id = readInt("Enter student ID to delete: ");
         int index = findStudentIndex(id);
 
         if (index == -1) {
@@ -278,31 +276,53 @@ private:
             return;
         }
 
-        cout << "Student: " << students[index].name << "\n";
-        cout << "Are you sure you want to delete? (y/n): ";
+        cout << "Delete record for "
+             << students[index].name << "? (y/n): ";
 
-        string confirmation;
-        getline(cin, confirmation);
+        string answer;
+        getline(cin, answer);
 
-        if (confirmation == "y" || confirmation == "Y") {
-            students.erase(students.begin() + index);
-            saveData();
-            cout << "Student deleted successfully!\n";
-        } else {
+        if (answer != "y" && answer != "Y") {
             cout << "Deletion cancelled.\n";
+            return;
+        }
+
+        Student deletedStudent = students[index];
+
+        students.erase(students.begin() + index);
+
+        if (saveData()) {
+            cout << "Student deleted successfully.\n";
+        }
+        else {
+            students.insert(students.begin() + index, deletedStudent);
+            cout << "Saving failed. Original record restored.\n";
         }
     }
 
+    // Sort students by marks
     void sortByMarks() {
+        if (students.empty()) {
+            cout << "No records to sort.\n";
+            return;
+        }
+
         sort(students.begin(), students.end(),
              [](const Student& a, const Student& b) {
                  return a.marks > b.marks;
              });
 
-        cout << "Students sorted by marks (highest first).\n";
+        if (saveData()) {
+            cout << "Students sorted by marks.\n";
+        }
+        else {
+            cout << "Sorted in memory, but could not save order.\n";
+        }
+
         displayStudents();
     }
 
+    // Show statistics
     void showStatistics() const {
         cout << "\n--- Student Statistics ---\n";
 
@@ -312,30 +332,31 @@ private:
         }
 
         float total = 0;
+
         const Student* highest = &students[0];
         const Student* lowest = &students[0];
 
-        for (const Student& s : students) {
-            total += s.marks;
+        for (const Student& student : students) {
+            total += student.marks;
 
-            if (s.marks > highest->marks) {
-                highest = &s;
-            }
+            if (student.marks > highest->marks)
+                highest = &student;
 
-            if (s.marks < lowest->marks) {
-                lowest = &s;
-            }
+            if (student.marks < lowest->marks)
+                lowest = &student;
         }
 
         cout << fixed << setprecision(2);
-        cout << "Total Students: " << students.size() << "\n";
-        cout << "Average Marks: "
-             << total / students.size() << "\n";
 
-        cout << "Highest Marks: " << highest->marks
+        cout << "Total students: " << students.size() << '\n';
+
+        cout << "Average marks: "
+             << total / students.size() << '\n';
+
+        cout << "Highest marks: " << highest->marks
              << " (" << highest->name << ")\n";
 
-        cout << "Lowest Marks: " << lowest->marks
+        cout << "Lowest marks: " << lowest->marks
              << " (" << lowest->name << ")\n";
     }
 
@@ -344,13 +365,13 @@ public:
         loadData();
     }
 
+    // Main menu
     void run() {
-        int choice;
-
-        do {
+        while (true) {
             cout << "\n====================================\n";
-            cout << "      STUDENT MANAGEMENT SYSTEM\n";
+            cout << "       STUDENT MANAGEMENT SYSTEM\n";
             cout << "====================================\n";
+
             cout << "1. Add Student\n";
             cout << "2. Display All Students\n";
             cout << "3. Search Student\n";
@@ -359,9 +380,10 @@ public:
             cout << "6. Sort Students by Marks\n";
             cout << "7. Show Statistics\n";
             cout << "8. Exit\n";
+
             cout << "====================================\n";
 
-            choice = readInt("Enter your choice: ");
+            int choice = readInt("Enter your choice: ");
 
             switch (choice) {
                 case 1:
@@ -394,13 +416,12 @@ public:
 
                 case 8:
                     cout << "Thank you for using the system!\n";
-                    break;
+                    return;
 
                 default:
-                    cout << "Invalid choice. Please try again.\n";
+                    cout << "Invalid choice. Select 1-8.\n";
             }
-
-        } while (choice != 8);
+        }
     }
 };
 
@@ -410,4 +431,3 @@ int main() {
 
     return 0;
 }
-
