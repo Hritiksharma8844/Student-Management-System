@@ -1,36 +1,63 @@
-# Student-Management-System
-A C++ based Student Management System to add, view, search, update, and manage student records using data structures and file handling
+
 # Student Management System
 
-A beginner-friendly Student Management System built using C++.
+A menu-driven Student Management System developed using C++ and Object-Oriented Programming.
 
 ## Features
-- Add student records
+
+- Add new student records
 - Display all student records
-- Menu-driven interface
+- Search students by ID
+- Update student information
+- Delete student records
+- Sort students by marks
+- Calculate average, highest and lowest marks
+- Save records permanently using file handling
+- Validate user input and prevent duplicate IDs
 
 ## Technologies Used
+
 - C++
 - STL Vector
+- File Handling
+- Object-Oriented Programming
+
+## Concepts Used
+
+- Classes and Objects
 - Structures
 - Functions
+- Vectors
+- File Input/Output
+- Loops and Conditional Statements
+- Sorting Algorithms
+- Input Validation
+
+## Data Storage
+
+Student records are stored in `students.txt`.
+The application loads saved records when it starts and updates the file when records change.
 
 ## How to Run
-Compile the program:
+
+Compile:
 
 ```bash
 g++ main.cpp -o student
 ```
 
-Run the program:
+Run:
 
 ```bash
 ./student
 ```
 
-## Concepts Used
-- Structures
-- Functions
-- Vectors
-- Loops
-- Conditional Statements
+On Windows:
+
+```bash
+student.exe
+```
+
+## Author
+
+Hritik Sharma
